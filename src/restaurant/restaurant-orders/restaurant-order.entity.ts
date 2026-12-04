@@ -46,6 +46,7 @@ export class RestaurantOrder {
    })
   table: Relation<Table>;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
+
 }

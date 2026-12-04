@@ -20,6 +20,13 @@ export enum OrderStatus {
   CANCELLED = 'CANCELLED',
 }
 
+export enum OrderSource {
+  CATALOG = 'CATALOG',
+  TABLE = 'TABLE',
+  WAITER = 'WAITER',
+  COUNTER = 'COUNTER',
+}
+
 @Entity('orders')
 @Unique(['tenantId', 'idempotencyKey'])
 export class Order {
@@ -36,6 +43,13 @@ export class Order {
   })
   status: OrderStatus;
 
+  @Column({
+    type: 'enum',
+    enum: OrderSource,
+    default: OrderSource.COUNTER,
+  })
+  source: OrderSource;
+
   @Column({ type: 'integer', default: 0 })
   totalCents: number;
 
@@ -47,9 +61,12 @@ export class Order {
   })
   items: Relation<OrderItem[]>;
 
-  @CreateDateColumn()
+  @Column({ type: 'timestamptz', nullable: true })
+  paidAt: Date | null;
+
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt: Date;
 }

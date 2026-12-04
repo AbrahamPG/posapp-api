@@ -1,25 +1,22 @@
-
 import {
   IsArray,
+  IsEnum,
   IsObject,
   IsOptional,
   IsString,
   MaxLength,
 } from 'class-validator';
 
+import { OperationProfile } from '../business-profile.entity.js';
+
 export class CreateBusinessProfileDto {
   @IsOptional()
-  @IsString()
-  @MaxLength(50)
-  businessType?: string;
+  @IsEnum(OperationProfile)
+  operationProfile?: OperationProfile;
 
   @IsOptional()
   @IsString()
   description?: string;
-
-  @IsOptional()
-  @IsString()
-  address?: string;
 
   @IsOptional()
   @IsString()

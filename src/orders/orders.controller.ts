@@ -4,6 +4,8 @@ import { CreateOrderDto } from "./dto/create-order.dto.js";
 import { RequireActiveOrg, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import { FindOrdersDto } from "./dto/find-orders.dto.js";
 import { UpdateOrderStatusDto } from "./dto/update-order-status.dto.js";
+import { PayOrderDto } from "./dto/pay-order.dto.js";
+import { AddOrderItemsDto } from "./dto/add-order-items.dto.js";
 
 
 @RequireActiveOrg()
@@ -93,6 +95,41 @@ export class OrdersController{
     return this.ordersService.addItems(id, session.session.activeOrganizationId!, dto);
     }
 
-
+    @Post('tables/:tableId/send')
+    sendTableOrder(
+    @Param('tableId', ParseUUIDPipe) tableId: string,
+    @Session() session: UserSession,
+    @Body() dto: AddOrderItemsDto,
+    ) {
+    return this.ordersService.sendTableOrderToKitchen(
+        tableId,
+        dto,
+        session.session.activeOrganizationId!,
+    );
+    }
+    
+    @Post(':id/pay')
+    pay(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Session() session: UserSession,
+    @Body() dto: PayOrderDto,
+    ) {
+    return this.ordersService.payOrder(
+        id,
+        session.session.activeOrganizationId!,
+        dto.method,
+    );
+    }
+       
+    @Get('tables/:tableId/current')
+    findCurrentTableOrder(
+    @Param('tableId', ParseUUIDPipe) tableId: string,
+    @Session() session: UserSession,
+    ) {
+    return this.ordersService.findCurrentTableOrder(
+        tableId,
+        session.session.activeOrganizationId!,
+    );
+    }
 
 }

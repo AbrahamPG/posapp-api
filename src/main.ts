@@ -9,15 +9,24 @@ async function bootstrap() {
   });
 
 
-  app.enableCors({
-    origin: [
-      'http://localhost:8081',
-      'http://127.0.0.1:8081',
-    ],
-    credentials: true,
-    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-  })
+  
+const allowedOrigins = (
+    process.env.CORS_ORIGINS ??
+    (process.env.NODE_ENV === 'development'
+      ? 'http://localhost:8081,http://127.0.0.1:8081'
+      : '')
+  )
+    .split(',')
+    .map(origin => origin.trim())
+    .filter(Boolean);
+
+app.enableCors({
+  origin: allowedOrigins,
+  credentials: true,
+  methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+});
+
 
 
 
@@ -33,8 +42,8 @@ async function bootstrap() {
 
 
 const config = new DocumentBuilder()
-  .setTitle('POSapp API')
-  .setDescription('API BACKEND PARA POSapp')
+  .setTitle('LoPo+ API')
+  .setDescription('API de la plataforma LoPo+')
   .setVersion('1.0')
   .addCookieAuth('better-auth.session_token')
   .build()

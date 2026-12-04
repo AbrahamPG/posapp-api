@@ -13,27 +13,34 @@ export class OrganizationModulesService {
     private readonly organizationModuleRepository: Repository<OrganizationModule>,
   ) {}
 
-  async isModuleActive(
-    tenantId: string,
-    moduleKey: ModuleKey,
-  ): Promise<boolean> {
-    const now = new Date();
-
-    const organizationModule =
-      await this.organizationModuleRepository
-        .createQueryBuilder('module')
-        .where('module.tenantId = :tenantId', { tenantId })
-        .andWhere('module.moduleKey = :moduleKey', { moduleKey })
-        .andWhere('module.isEnabled = :isEnabled', { isEnabled: true })
-        .andWhere('module.startsAt <= :now', { now })
-        .andWhere(
-          '(module.expiresAt IS NULL OR module.expiresAt > :now)',
-          { now },
-        )
-        .getOne();
-
-    return organizationModule !== null;
+  
+async isModuleActive(
+  tenantId: string,
+  moduleKey: ModuleKey,
+): Promise<boolean> {
+  // El catálogo es gratuito y permanente para todas las organizaciones.
+  if (moduleKey === 'catalog') {
+    return true;
   }
+
+  const now = new Date();
+
+  const organizationModule =
+    await this.organizationModuleRepository
+      .createQueryBuilder('module')
+      .where('module.tenantId = :tenantId', { tenantId })
+      .andWhere('module.moduleKey = :moduleKey', { moduleKey })
+      .andWhere('module.isEnabled = :isEnabled', { isEnabled: true })
+      .andWhere('module.startsAt <= :now', { now })
+      .andWhere(
+        '(module.expiresAt IS NULL OR module.expiresAt > :now)',
+        { now },
+      )
+      .getOne();
+
+  return organizationModule !== null;
+}
+
 
   async activateModule(
     tenantId: string,

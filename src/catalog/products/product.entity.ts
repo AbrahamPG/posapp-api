@@ -27,6 +27,12 @@ export class Product{
     @Column({default: false})
     trackStock: boolean
 
+    @Column({ type: 'integer', nullable: true })
+    stockQuantity: number | null;
+
+    @Column({ type: 'integer', default: 0 })
+    minimumStock: number;
+
     @Column({default: true})
     isVisibleInCatalog: boolean
 

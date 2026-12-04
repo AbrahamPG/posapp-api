@@ -8,10 +8,15 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { BusinessProfile } from './business-profile.entity.js';
+import {
+  BusinessProfile,
+  OperationProfile,
+} from './business-profile.entity.js';
+
 import { CreateBusinessProfileDto } from './dto/create-business-profile.dto.js';
 import { UpdateBusinessProfileDto } from './dto/update-business-profile.dto.js';
 import { OrganizationModulesService } from '../organization-module/organization-module.service.js';
+import { WorkspaceService } from '../workspace/workspace.service.js';
 
 @Injectable()
 export class BusinessProfileService {
@@ -19,20 +24,20 @@ export class BusinessProfileService {
     @InjectRepository(BusinessProfile)
     private readonly profileRepository: Repository<BusinessProfile>,
     private readonly organizationModulesService: OrganizationModulesService,
+    private readonly workspaceService: WorkspaceService,
   ) {}
 
-
   async getLimits(tenantId: string) {
-  const catalogActive =
-    await this.organizationModulesService.isModuleActive(
-      tenantId,
-      'catalog',
-    );
+    const catalogActive =
+      await this.organizationModulesService.isModuleActive(
+        tenantId,
+        'catalog',
+      );
 
-  return {
-    maxPhotos: catalogActive ? 15 : 5,
-  };
-}
+    return {
+      maxPhotos: catalogActive ? 15 : 5,
+    };
+  }
 
   private async validatePhotoLimit(
     tenantId: string,
@@ -59,6 +64,7 @@ export class BusinessProfileService {
     }
   }
 
+  // Crea el perfil comercial de una organización.
   async create(tenantId: string, dto: CreateBusinessProfileDto) {
     const existing = await this.profileRepository.findOne({
       where: { tenantId },
@@ -72,9 +78,9 @@ export class BusinessProfileService {
 
     const profile = this.profileRepository.create({
       tenantId,
-      businessType: dto.businessType,
+      operationProfile:
+        dto.operationProfile ?? OperationProfile.GENERAL,
       description: dto.description,
-      address: dto.address,
       phone: dto.phone,
       coverImageUrl: dto.coverImageUrl,
       photos: dto.photos ?? [],
@@ -85,18 +91,26 @@ export class BusinessProfileService {
     await this.validatePhotoLimit(tenantId, profile.photos);
 
     try {
-      return await this.profileRepository.save(profile);
-    } catch (error: unknown) {
-      if (isPostgresUniqueViolation(error)) {
-        throw new ConflictException(
-          'Esta organización ya tiene un perfil comercial',
-        );
+      const savedProfile = await this.profileRepository.save(profile);
+
+      await this.workspaceService.initializeOrganizationWorkspaces(
+        tenantId,
+        savedProfile.operationProfile,
+      );
+
+    return savedProfile;
+        } catch (error: unknown) {
+          if (isPostgresUniqueViolation(error)) {
+            throw new ConflictException(
+              'Esta organización ya tiene un perfil comercial',
+            );
+          }
+
+          throw error;
+        }
       }
 
-      throw error;
-    }
-  }
-
+  // Obtiene el perfil de la organización activa.
   async findMine(tenantId: string) {
     const profile = await this.profileRepository.findOne({
       where: { tenantId },
@@ -111,21 +125,19 @@ export class BusinessProfileService {
     return profile;
   }
 
+  // Actualiza los datos generales del perfil comercial.
   async update(tenantId: string, dto: UpdateBusinessProfileDto) {
     const profile = await this.findMine(tenantId);
+    const previousOperationProfile = profile.operationProfile;
 
     await this.validatePhotoLimit(tenantId, dto.photos);
 
-    if (dto.businessType !== undefined) {
-      profile.businessType = dto.businessType;
+    if (dto.operationProfile !== undefined) {
+      profile.operationProfile = dto.operationProfile;
     }
 
     if (dto.description !== undefined) {
       profile.description = dto.description;
-    }
-
-    if (dto.address !== undefined) {
-      profile.address = dto.address;
     }
 
     if (dto.phone !== undefined) {
@@ -148,24 +160,30 @@ export class BusinessProfileService {
       profile.openingHours = dto.openingHours;
     }
 
-    return this.profileRepository.save(profile);
+    // Aquí ya se aplicaron los cambios del DTO.
+    const savedProfile = await this.profileRepository.save(profile);
+
+    if (savedProfile.operationProfile !== previousOperationProfile) {
+      await this.workspaceService.initializeOrganizationWorkspaces(
+        tenantId,
+        savedProfile.operationProfile,
+      );
+    }
+
+    return savedProfile;
   }
 
-  // Publica la ficha comercial en IdentidadPEM.
+  // Publica la ficha comercial en LoPo+.
   async publish(tenantId: string) {
     const profile = await this.findMine(tenantId);
 
     const missingFields: string[] = [];
 
-    if (!profile.businessType?.trim()) {
-      missingFields.push('tipo de negocio');
-    }
-
     if (!profile.description?.trim()) {
       missingFields.push('descripción');
     }
 
-    if (!profile.address?.trim()) {
+    if (!profile.location?.address?.trim()) {
       missingFields.push('dirección');
     }
 
@@ -183,7 +201,7 @@ export class BusinessProfileService {
 
     if (profile.isPublished) {
       return {
-        message: 'Tu negocio ya está publicado en IdentidadPEM.',
+        message: 'Tu negocio ya está publicado en LoPo+.',
         profile,
       };
     }
@@ -193,7 +211,7 @@ export class BusinessProfileService {
     const savedProfile = await this.profileRepository.save(profile);
 
     return {
-      message: 'Tu negocio ya está publicado en IdentidadPEM.',
+      message: 'Tu negocio ya está publicado en LoPo+.',
       profile: savedProfile,
     };
   }
@@ -214,7 +232,7 @@ export class BusinessProfileService {
     const savedProfile = await this.profileRepository.save(profile);
 
     return {
-      message: 'Tu negocio ya no aparece públicamente en IdentidadPEM.',
+      message: 'Tu negocio ya no aparece públicamente en LoPo+.',
       profile: savedProfile,
     };
   }

@@ -1,12 +1,23 @@
 
-import { BadRequestException, Body, Controller, Get, Patch, Post } from '@nestjs/common';
-import { Session } from '@thallesp/nestjs-better-auth';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Patch,
+  Post,
+} from '@nestjs/common';
+
+import {
+  RequireActiveOrg,
+  Session,
+} from '@thallesp/nestjs-better-auth';
+
+import type { UserSession } from '@thallesp/nestjs-better-auth';
 
 import { BusinessProfileService } from './business-profile.service.js';
 import { CreateBusinessProfileDto } from './dto/create-business-profile.dto.js';
 import { UpdateBusinessProfileDto } from './dto/update-business-profile.dto.js';
-import { RequireActiveOrg } from '@thallesp/nestjs-better-auth'; 
-import type { UserSession } from '@thallesp/nestjs-better-auth'; 
 
 @RequireActiveOrg()
 @Controller('business-profile')
@@ -34,11 +45,11 @@ export class BusinessProfileController {
   }
 
   @Get('limits')
-getLimits(@Session() session: UserSession) {
-  return this.businessProfileService.getLimits(
-    this.getTenantId(session),
-  );
-}
+  getLimits(@Session() session: UserSession) {
+    return this.businessProfileService.getLimits(
+      this.getTenantId(session),
+    );
+  }
 
   @Patch('me')
   update(

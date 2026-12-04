@@ -7,18 +7,26 @@ import { OrdersController } from "./orders.controller.js";
 import { OrdersService } from "./orders.service.js";
 import { RestaurantOrder } from "../restaurant/restaurant-orders/restaurant-order.entity.js";
 import { Product } from "../catalog/products/product.entity.js";
+import { Payment } from "../payments/payment.entity.js";
+import { KitchenModule } from "../restaurant/kitchen/kitchen.module.js";
+import { CashOpening } from "../cash/cash-opening.entity.js";
+import { RealtimeModule } from "../realtime/realtime.module.js";
 
 
 
 @Module({
     imports:[
         TypeOrmModule.forFeature([
+            CashOpening,
+            Payment,
             Order,
             Table,
             OrderItem,
             RestaurantOrder,
             Product,
-        ])
+        ]),
+        KitchenModule,
+        RealtimeModule
     ],
     controllers: [
         OrdersController

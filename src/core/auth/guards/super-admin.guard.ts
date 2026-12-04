@@ -24,7 +24,7 @@ export class SuperAdminGuard implements CanActivate {
       );
     }
 
-    if (session.user.role !== 'admin') {
+    if (session.user.platformRole !== 'superAdminFinalBoss') {
       throw new ForbiddenException(
         'Se requiere acceso de administrador global',
       );

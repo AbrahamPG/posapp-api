@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { DataSource, In } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 
 import { Order, OrderStatus } from '../../orders/order.entity.js';
 import { OrderItem } from '../../orders/order-item.entity.js';
@@ -17,20 +17,64 @@ import {
 } from './kitchen-order.entity.js';
 
 import { KitchenOrderItem } from './kitchen-order-item.entity.js';
+import { RealtimeService } from '../../realtime/realtime.service.js';
 
 @Injectable()
 export class KitchenService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly realtimeService: RealtimeService,
+  ) {}
 
+  
   async sendToKitchen(orderId: string, tenantId: string) {
-    return this.dataSource.transaction(async (manager) => {
-      const orderRepo = manager.getRepository(Order);
+    // La transacción termina antes de emitir el evento.
+    const result = await this.dataSource.transaction((manager) =>
+      this.sendToKitchenInTransactionWithResult(
+        manager,
+        orderId,
+        tenantId,
+      ),
+    );
+
+    if (result.created) {
+      this.realtimeService.emitKitchenOrderCreated(tenantId, {
+        ticketId: result.ticket.id,
+        occurredAt: new Date().toISOString(),
+      });
+    }
+
+    return result.ticket;
+  }
+
+  async sendToKitchenInTransaction(
+    manager: EntityManager,
+    orderId: string,
+    tenantId: string,
+  ) {
+    const result = await this.sendToKitchenInTransactionWithResult(
+      manager,
+      orderId,
+      tenantId,
+    );
+
+    return result.ticket;
+  }
+
+  async sendToKitchenInTransactionWithResult(
+    manager: EntityManager,
+    orderId: string,
+    tenantId: string,
+  ): Promise<{
+    ticket: ReturnType<KitchenService['formatKitchenTicket']>;
+    created: boolean;
+  }> {
+    const orderRepo = manager.getRepository(Order);
       const orderItemRepo = manager.getRepository(OrderItem);
-      const restaurantOrderRepo = manager.getRepository(RestaurantOrder);
       const kitchenRepo = manager.getRepository(KitchenOrder);
       const kitchenItemRepo = manager.getRepository(KitchenOrderItem);
 
-      // 1. Bloqueamos la cuenta para evitar envíos concurrentes.
+      // 1. Bloqueamos la orden para evitar envíos concurrentes.
       const order = await orderRepo.findOne({
         where: { id: orderId, tenantId },
         lock: { mode: 'pessimistic_write' },
@@ -40,24 +84,13 @@ export class KitchenService {
         throw new NotFoundException('Orden no encontrada');
       }
 
-      // 2. Solo admitimos órdenes del flujo de mesas.
-      const restaurantOrder = await restaurantOrderRepo.findOne({
-        where: { tenantId, orderId },
-      });
-
-      if (!restaurantOrder) {
-        throw new BadRequestException(
-          'La orden no pertenece al flujo de mesas del restaurante',
-        );
-      }
-
       if (order.status !== OrderStatus.OPEN) {
         throw new BadRequestException(
           'Solo se pueden enviar a cocina órdenes abiertas',
         );
       }
 
-      // 3. Obtenemos todas las líneas de la cuenta.
+      // 2. Obtenemos todas las líneas de la cuenta.
       const orderItems = await orderItemRepo.find({
         where: {
           tenantId,
@@ -75,7 +108,7 @@ export class KitchenService {
         );
       }
 
-      // 4. Averiguamos qué líneas ya fueron enviadas anteriormente.
+      // 3. Identificamos las líneas que ya fueron enviadas.
       const sentItems = await kitchenItemRepo.find({
         where: {
           tenantId,
@@ -94,7 +127,7 @@ export class KitchenService {
         (item) => !sentItemIds.has(item.id),
       );
 
-      // 5. Si no hay líneas nuevas, no creamos otro ticket.
+      // 4. Si no hay líneas nuevas, evitamos duplicar la comanda.
       if (newItems.length === 0) {
         const latestTicket = await kitchenRepo.findOne({
           where: { tenantId, orderId },
@@ -117,11 +150,13 @@ export class KitchenService {
           );
         }
 
-        // Repetir la petición no genera un ticket duplicado.
-        return this.formatKitchenTicket(latestTicket);
+        return {
+          ticket: this.formatKitchenTicket(latestTicket),
+          created: false,
+        };
       }
 
-      // 6. Numeramos el nuevo envío dentro de esta cuenta.
+      // 5. Calculamos el número de envío.
       const latestTicket = await kitchenRepo.findOne({
         where: { tenantId, orderId },
         order: { dispatchNumber: 'DESC' },
@@ -134,7 +169,7 @@ export class KitchenService {
       const dispatchNumber =
         (latestTicket?.dispatchNumber ?? 0) + 1;
 
-      // 7. Creamos un ticket nuevo para esta tanda.
+      // 6. Creamos la comanda.
       const kitchenOrder = kitchenRepo.create({
         tenantId,
         orderId,
@@ -145,7 +180,7 @@ export class KitchenService {
 
       const savedTicket = await kitchenRepo.save(kitchenOrder);
 
-      // 8. Asociamos SOLO las líneas nuevas al ticket.
+      // 7. Asociamos únicamente los productos nuevos.
       const dispatchItems = newItems.map((orderItem) =>
         kitchenItemRepo.create({
           tenantId,
@@ -158,7 +193,7 @@ export class KitchenService {
 
       await kitchenItemRepo.save(dispatchItems);
 
-      // 9. Devolvemos el ticket con sus propias líneas.
+      // 8. Recuperamos la comanda completa.
       const result = await kitchenRepo.findOne({
         where: {
           id: savedTicket.id,
@@ -176,8 +211,32 @@ export class KitchenService {
         );
       }
 
-      return this.formatKitchenTicket(result);
-    });
+      return {
+        ticket: this.formatKitchenTicket(result),
+        created: true,
+      };
+  } 
+
+  async findByOrder(orderId: string, tenantId: string) {
+    const tickets = await this.dataSource
+      .getRepository(KitchenOrder)
+      .find({
+        where: {
+          tenantId,
+          orderId,
+        },
+        relations: {
+          order: true,
+          items: {
+            orderItem: true,
+          },
+        },
+        order: {
+          dispatchNumber: "ASC",
+        },
+      });
+
+    return tickets.map((ticket) => this.formatKitchenTicket(ticket));
   }
 
   async findQueue(tenantId: string) {
@@ -240,7 +299,7 @@ export class KitchenService {
     tenantId: string,
     status: KitchenOrderStatus,
   ) {
-    return this.dataSource.transaction(async (manager) => {
+    const updated = await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(KitchenOrder);
 
       const kitchenOrder = await repo.findOne({
@@ -300,6 +359,17 @@ export class KitchenService {
         },
       });
     });
+
+    // La transacción ya fue confirmada.
+    if (updated) {
+      this.realtimeService.emitKitchenOrderStatusChanged(tenantId, {
+        ticketId: updated.id,
+        status: updated.status,
+        occurredAt: new Date().toISOString(),
+      });
+    }
+
+    return updated;
   }
 
   private formatKitchenTicket(ticket: KitchenOrder) {

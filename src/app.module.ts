@@ -13,10 +13,26 @@ import { BusinessProfileModule } from './business-profile/business-profile.modul
 import { OrganizationModulesModule } from './organization-module/organization-module.module.js';
 import { PublicBusinessesModule } from './public-businesses/public-businesses.module.js';
 import { KitchenModule } from './restaurant/kitchen/kitchen.module.js';
+import { InventoryModule } from './inventory/inventory.module.js';
+import { DashboardModule } from './dashboard/dashboard.module.js';
+import { ReservationsModule } from './reservations/reservations.module.js';
+import { PlansModule } from './plans/plans.module.js';
+import { CashModule } from './cash/cash.module.js';
+import { SalesModule } from './sales/sales.module.js';
+import { RealtimeModule } from './realtime/realtime.module.js';
 
 
 @Module({
   imports: [
+    ConfigModule.forRoot({
+      isGlobal: true
+    }),
+    RealtimeModule,
+    SalesModule,
+    CashModule,
+    PlansModule,
+    ReservationsModule,
+    InventoryModule,
     KitchenModule,
     PublicBusinessesModule,
     OrdersModule,
@@ -25,9 +41,6 @@ import { KitchenModule } from './restaurant/kitchen/kitchen.module.js';
     CategoryModule,
     BusinessProfileModule,
     OrganizationModulesModule,
-    ConfigModule.forRoot({
-      isGlobal: true
-    }),
     
     TypeOrmModule.forRoot({
       type: 'postgres',
@@ -38,11 +51,19 @@ import { KitchenModule } from './restaurant/kitchen/kitchen.module.js';
       database: process.env.DB_NAME,
       autoLoadEntities: true,
       synchronize: false,
+
+      // SSL para la conexión de producción con Supabase
+    ssl:
+      process.env.NODE_ENV === 'production'
+        ? { rejectUnauthorized: false }
+        : false,
     }),
 
     AuthModule.forRoot({
       auth
     }),
+
+    DashboardModule,
 
   ],
   controllers: [AppController],

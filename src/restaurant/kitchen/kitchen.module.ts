@@ -9,6 +9,8 @@ import { Order } from '../../orders/order.entity.js';
 import { OrderItem } from '../../orders/order-item.entity.js';
 import { RestaurantOrder } from '../restaurant-orders/restaurant-order.entity.js';
 import { KitchenOrderItem } from './kitchen-order-item.entity.js';
+import { WorkspaceModule } from '../../workspace/workspace.module.js';
+import { RealtimeModule } from '../../realtime/realtime.module.js';
 
 @Module({
   imports: [
@@ -19,6 +21,8 @@ import { KitchenOrderItem } from './kitchen-order-item.entity.js';
       OrderItem,
       RestaurantOrder,
     ]),
+    WorkspaceModule,
+    RealtimeModule,
   ],
   controllers: [KitchenController],
   providers: [KitchenService],

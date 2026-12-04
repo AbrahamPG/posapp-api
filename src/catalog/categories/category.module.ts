@@ -6,10 +6,6 @@ import { CategoryController } from "./category.controller.js";
 import { Product } from "../products/product.entity.js";
 
 
-
-
-
-
 @Module({
     imports:[
         TypeOrmModule.forFeature([Category, Product])

@@ -1,0 +1,98 @@
+
+import type { FeatureDefinition } from './feature.types.js';
+
+export const FEATURE_CATALOG = [
+  {
+    key: 'catalog.basic',
+    name: 'Catálogo básico',
+    description: 'Publicación y administración del catálogo del negocio.',
+    kind: 'capability',
+    status: 'available',
+    isFree: true,
+    defaultValue: true,
+  },
+  {
+    key: 'pos',
+    name: 'Punto de venta',
+    description: 'Gestión de ventas, cuentas y operaciones del punto de venta.',
+    kind: 'module',
+    status: 'available',
+    isFree: false,
+    defaultValue: false,
+  },
+  {
+    key: 'hotel',
+    name: 'Gestión hotelera',
+    description: 'Gestión de habitaciones, huéspedes, reservas y operaciones hoteleras.',
+    kind: 'module',
+    status: 'coming_soon',
+    isFree: false,
+    defaultValue: false,
+  },
+  {
+    key: 'tourism',
+    name: 'Agencia de turismo',
+    description: 'Gestión de paquetes turísticos, itinerarios, disponibilidad y pasajeros.',
+    kind: 'module',
+    status: 'coming_soon',
+    isFree: false,
+    defaultValue: false,
+  },
+  {
+    key: 'inventory',
+    name: 'Inventario',
+    description: 'Control de existencias y movimientos de inventario.',
+    kind: 'capability',
+    status: 'available',
+    isFree: false,
+    defaultValue: false,
+  },
+  {
+    key: 'reservations',
+    name: 'Reservas',
+    description: 'Administración de reservas y disponibilidad.',
+    kind: 'capability',
+    status: 'available',
+    isFree: false,
+    defaultValue: false,
+  },
+  {
+    key: 'analytics.basic',
+    name: 'Estadísticas básicas',
+    description: 'Indicadores generales del negocio.',
+    kind: 'capability',
+    status: 'available',
+    isFree: true,
+    defaultValue: true,
+  },
+  {
+    key: 'analytics.advanced',
+    name: 'Analítica avanzada',
+    description: 'Análisis detallado y métricas avanzadas.',
+    kind: 'capability',
+    status: 'available',
+    isFree: false,
+    defaultValue: false,
+  },
+  {
+    key: 'lopo_ai',
+    name: 'LoPo IA',
+    description: 'Análisis y recomendaciones inteligentes para el negocio.',
+    kind: 'capability',
+    status: 'available',
+    isFree: false,
+    defaultValue: false,
+  },
+  {
+    key: 'whatsapp.automation',
+    name: 'Automatización WhatsApp',
+    description: 'Asistente IA para atender clientes y gestionar operaciones por WhatsApp.',
+    kind: 'capability',
+    status: 'coming_soon',
+    isFree: false,
+    defaultValue: false,
+  },
+] as const satisfies readonly FeatureDefinition[];
+
+export type FeatureKey =
+  (typeof FEATURE_CATALOG)[number]['key'];
