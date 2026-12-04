@@ -25,7 +25,7 @@ public async up(queryRunner: QueryRunner): Promise<void> {
                 UNIQUE ("tenantId"),
 
             CONSTRAINT "PK_e71e197c467c1ec2c45a1652110"
-                PRIMARY KEY ("id"),
+                PRIMARY KEY ("id")
         )
     `);
 }
