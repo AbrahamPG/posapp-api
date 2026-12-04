@@ -26,11 +26,6 @@ public async up(queryRunner: QueryRunner): Promise<void> {
 
             CONSTRAINT "PK_e71e197c467c1ec2c45a1652110"
                 PRIMARY KEY ("id"),
-
-            CONSTRAINT "FK_business_profile_organization"
-                FOREIGN KEY ("tenantId")
-                REFERENCES "organization"("id")
-                ON DELETE CASCADE
         )
     `);
 }
